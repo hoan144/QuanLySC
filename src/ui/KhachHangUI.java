@@ -1,0 +1,392 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
+ */
+package ui;
+
+import dao.KhachHangDAO;
+import java.awt.Color;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.table.DefaultTableModel;
+import model.KhachHang;
+import java.sql.SQLException;
+
+/**
+ *
+ * @author LENOVO
+ */
+public class KhachHangUI extends javax.swing.JFrame {
+    
+    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(KhachHangUI.class.getName());
+    private final KhachHangDAO dao = new KhachHangDAO();
+    private DefaultTableModel tableModel;
+
+   private void ganPlaceholder(JTextField txt, String goiY) {
+    txt.setText(goiY);
+    txt.setForeground(Color.GRAY);
+
+    txt.addFocusListener(new java.awt.event.FocusAdapter() {
+        @Override
+        public void focusGained(java.awt.event.FocusEvent e) {
+            if (txt.getText().equals(goiY)) {
+                txt.setText("");
+                txt.setForeground(Color.BLACK);
+            }
+        }
+
+        @Override
+        public void focusLost(java.awt.event.FocusEvent e) {
+            if (txt.getText().trim().isEmpty()) {
+                txt.setText(goiY);
+                txt.setForeground(Color.GRAY);
+            }
+        }
+    });
+   }
+   
+   private void taiDuLieu(String tuKhoa) {
+    try {
+        List<KhachHang> ds = dao.timKiem(tuKhoa); // tuKhoa = "" sẽ trả về toàn bộ danh sách
+        tableModel.setRowCount(0);                // Xóa sạch các dòng cũ trên bảng để tránh bị nhân đôi
+        for (KhachHang kh : ds) {
+            tableModel.addRow(new Object[]{
+                kh.getMaKH(), kh.getHoTen(), kh.getSoDienThoai(),
+                kh.getHangThanhVien(), kh.getGhiChu()
+            });
+        }
+        lblTong.setText("Tổng số khách hàng: " + ds.size());
+    } catch (SQLException e) {
+        JOptionPane.showMessageDialog(this, "Lỗi tải dữ liệu: " + e.getMessage());
+    }
+   }
+   
+   private void ganGiaTriThat(JTextField txt, String giaTri) {
+    txt.setText(giaTri);
+    txt.setForeground(Color.BLACK); // Đổi về màu đen để phân biệt với chữ gợi ý
+   }
+
+   private void datVePlaceholder(JTextField txt, String goiY) {
+        txt.setText(goiY);
+        txt.setForeground(Color.GRAY);
+   }
+   
+   private String layChu(JTextField txt, String goiY) {
+    String s = txt.getText().trim();
+    return s.equals(goiY) ? "" : s; // Nếu đang là chữ gợi ý thì coi như rỗng
+   }
+   
+   private KhachHang docForm() {
+    String maKH = layChu(txtMaKH, "MaKH");
+    String hoTen = layChu(txtHoTen, "HoTen");
+    String sdt = layChu(txtSDT, "SDT");
+    String hang = cboHang.getSelectedItem().toString();
+    String ghiChu = layChu(txtGhiChu, "GhiChu");
+
+    if (maKH.isEmpty() || hoTen.isEmpty() || sdt.isEmpty()) {
+        JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ Mã KH, Họ tên và SĐT!");
+        return null; // Trả về null để nút Thêm/Sửa biết là chưa hợp lệ và dừng lại
+    }
+    return new KhachHang(maKH, hoTen, sdt, hang, ghiChu);
+   }
+   
+   private void lamMoi() {
+    datVePlaceholder(txtMaKH, "MaKH");
+    datVePlaceholder(txtHoTen, "HoTen");
+    datVePlaceholder(txtSDT, "SDT");
+    datVePlaceholder(txtGhiChu, "GhiChu");
+    cboHang.setSelectedIndex(0);
+    txtMaKH.setEditable(true);      // Mở khóa lại để thêm khách mới
+    tblKhachHang.clearSelection();  // Bỏ chọn dòng trên bảng
+    taiDuLieu("");
+   }
+   
+   private void xuLyLoiSQL(SQLException e) {
+    if (e.getErrorCode() == 1062) {
+        JOptionPane.showMessageDialog(this, "Mã KH hoặc Số điện thoại đã tồn tại!");
+    } else if (e.getErrorCode() == 1451) {
+        JOptionPane.showMessageDialog(this, "Không thể xóa vì khách hàng này đã có lịch đặt sân!");
+    } else {
+        JOptionPane.showMessageDialog(this, "Lỗi CSDL: " + e.getMessage());
+    }
+   }
+   
+   
+    public KhachHangUI() {
+        initComponents();
+        ganPlaceholder(txtMaKH, "MaKH");
+        ganPlaceholder(txtHoTen, "HoTen");
+        ganPlaceholder(txtSDT, "SDT");
+        ganPlaceholder(txtGhiChu, "GhiChu");
+        tableModel = new DefaultTableModel(
+            new String[]{"Mã KH", "Họ tên", "Số điện thoại", "Hạng thành viên", "Ghi chú"}, 0
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false; // Không cho người dùng double-click sửa thẳng trên bảng
+            }
+        };
+        tblKhachHang.setModel(tableModel);
+        tblKhachHang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); // Chỉ chọn 1 dòng mỗi lần
+
+        taiDuLieu(""); // Mở form là nạp ngay toàn bộ khách hàng từ MySQL
+    }
+
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+
+        txtMaKH = new javax.swing.JTextField();
+        txtHoTen = new javax.swing.JTextField();
+        txtSDT = new javax.swing.JTextField();
+        cboHang = new javax.swing.JComboBox<>();
+        txtGhiChu = new javax.swing.JTextField();
+        jButton_them = new javax.swing.JButton();
+        jButton_sua = new javax.swing.JButton();
+        jButton_xoa = new javax.swing.JButton();
+        jButton_lammoi = new javax.swing.JButton();
+        txtTimKiem = new javax.swing.JTextField();
+        jButton_tim = new javax.swing.JButton();
+        lblnen = new javax.swing.JScrollPane();
+        tblKhachHang = new javax.swing.JTable();
+        lblTong = new javax.swing.JLabel();
+
+        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
+
+        txtMaKH.setText("MaKH");
+        txtMaKH.addActionListener(this::txtMaKHActionPerformed);
+
+        txtHoTen.setText("HoTen");
+        txtHoTen.addActionListener(this::txtHoTenActionPerformed);
+
+        txtSDT.setText("SDT");
+        txtSDT.addActionListener(this::txtSDTActionPerformed);
+
+        cboHang.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Thường", "Thân thiết" }));
+        cboHang.setBorder(javax.swing.BorderFactory.createEmptyBorder(1, 1, 1, 1));
+        cboHang.addActionListener(this::cboHangActionPerformed);
+
+        txtGhiChu.setText("GhiChu");
+
+        jButton_them.setText("Thêm");
+        jButton_them.addActionListener(this::jButton_themActionPerformed);
+
+        jButton_sua.setText("Sửa");
+        jButton_sua.addActionListener(this::jButton_suaActionPerformed);
+
+        jButton_xoa.setText("Xóa");
+        jButton_xoa.addActionListener(this::jButton_xoaActionPerformed);
+
+        jButton_lammoi.setText("Làm mới");
+        jButton_lammoi.addActionListener(this::jButton_lammoiActionPerformed);
+
+        txtTimKiem.setText("TimKiem");
+
+        jButton_tim.setText("Tìm kiếm");
+        jButton_tim.addActionListener(this::jButton_timActionPerformed);
+
+        tblKhachHang.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null}
+            },
+            new String [] {
+                "Title 1", "Title 2", "Title 3", "Title 4"
+            }
+        ));
+        tblKhachHang.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                tblKhachHangMouseClicked(evt);
+            }
+        });
+        lblnen.setViewportView(tblKhachHang);
+
+        lblTong.setText("lblTong");
+
+        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+        getContentPane().setLayout(layout);
+        layout.setHorizontalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                    .addComponent(lblnen)
+                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                        .addGroup(layout.createSequentialGroup()
+                            .addComponent(jButton_them)
+                            .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                            .addComponent(jButton_sua)
+                            .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                            .addComponent(jButton_xoa)
+                            .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                            .addComponent(jButton_lammoi))
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                            .addGroup(layout.createSequentialGroup()
+                                .addComponent(txtTimKiem)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(jButton_tim))
+                            .addComponent(txtGhiChu)
+                            .addGroup(layout.createSequentialGroup()
+                                .addComponent(txtMaKH, javax.swing.GroupLayout.PREFERRED_SIZE, 71, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                                .addComponent(txtHoTen, javax.swing.GroupLayout.PREFERRED_SIZE, 162, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGap(18, 18, 18)
+                                .addComponent(txtSDT, javax.swing.GroupLayout.PREFERRED_SIZE, 128, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGap(18, 18, 18)
+                                .addComponent(cboHang, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))))
+                .addGap(18, 18, 18)
+                .addComponent(lblTong, javax.swing.GroupLayout.PREFERRED_SIZE, 88, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(21, Short.MAX_VALUE))
+        );
+        layout.setVerticalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtMaKH, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtHoTen, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtSDT, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cboHang, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblTong))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(txtGhiChu, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtTimKiem, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jButton_tim))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(lblnen, javax.swing.GroupLayout.DEFAULT_SIZE, 259, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jButton_them)
+                    .addComponent(jButton_sua)
+                    .addComponent(jButton_xoa)
+                    .addComponent(jButton_lammoi))
+                .addContainerGap())
+        );
+
+        pack();
+    }// </editor-fold>//GEN-END:initComponents
+
+    private void txtHoTenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtHoTenActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_txtHoTenActionPerformed
+
+    private void txtMaKHActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtMaKHActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_txtMaKHActionPerformed
+
+    private void txtSDTActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtSDTActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_txtSDTActionPerformed
+
+    private void cboHangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cboHangActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_cboHangActionPerformed
+
+    private void tblKhachHangMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblKhachHangMouseClicked
+        int row = tblKhachHang.getSelectedRow();
+        if (row == -1) return; // Chưa chọn dòng nào thì thoát
+
+        // Lấy giá trị từng cột (0 -> 4) của dòng vừa bấm
+        ganGiaTriThat(txtMaKH, tableModel.getValueAt(row, 0).toString());
+        ganGiaTriThat(txtHoTen, tableModel.getValueAt(row, 1).toString());
+        ganGiaTriThat(txtSDT, tableModel.getValueAt(row, 2).toString());
+        cboHang.setSelectedItem(tableModel.getValueAt(row, 3).toString());
+
+        String ghiChu = tableModel.getValueAt(row, 4).toString();
+        if (ghiChu.isEmpty()) {
+            datVePlaceholder(txtGhiChu, "GhiChu");
+        } else {
+            ganGiaTriThat(txtGhiChu, ghiChu);
+        }
+
+        txtMaKH.setEditable(false); // Khóa Mã KH để khi bấm Sửa không làm đổi khóa chính
+    }//GEN-LAST:event_tblKhachHangMouseClicked
+
+    private void jButton_lammoiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton_lammoiActionPerformed
+        lamMoi();
+    }//GEN-LAST:event_jButton_lammoiActionPerformed
+
+    private void jButton_themActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton_themActionPerformed
+        KhachHang kh = docForm();
+        if (kh == null) return;
+        try {
+            if (dao.them(kh)) {
+                JOptionPane.showMessageDialog(this, "Thêm khách hàng thành công!");
+                lamMoi();
+            }
+        } catch (SQLException e) {
+            xuLyLoiSQL(e);
+        }
+    }//GEN-LAST:event_jButton_themActionPerformed
+
+    private void jButton_suaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton_suaActionPerformed
+        KhachHang kh = docForm();
+        if (kh == null) return;
+        try {
+            if (dao.sua(kh)) {
+                JOptionPane.showMessageDialog(this, "Thêm khách hàng thành công!");
+                lamMoi();
+            }
+        } catch (SQLException e) {
+            xuLyLoiSQL(e);
+        }
+    }//GEN-LAST:event_jButton_suaActionPerformed
+
+    private void jButton_xoaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton_xoaActionPerformed
+        int row = tblKhachHang.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Hãy chọn khách hàng cần xóa trên bảng!");
+            return;
+        }
+        String maKH = tableModel.getValueAt(row, 0).toString();
+        int chon = JOptionPane.showConfirmDialog(this,
+            "Bạn có chắc muốn xóa khách hàng " + maKH + "?", "Xác nhận xóa", JOptionPane.YES_NO_OPTION);
+        if (chon != JOptionPane.YES_OPTION) return;
+
+        try {
+            if (dao.xoa(maKH)) {
+                JOptionPane.showMessageDialog(this, "Xóa thành công!");
+                lamMoi();
+            }
+        } catch (SQLException e) {
+            xuLyLoiSQL(e);
+        }
+    }//GEN-LAST:event_jButton_xoaActionPerformed
+
+    private void jButton_timActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton_timActionPerformed
+        taiDuLieu(layChu(txtTimKiem, "Tìm kiếm..."));
+    }//GEN-LAST:event_jButton_timActionPerformed
+
+    public static void main(String args[]) {
+        
+        java.awt.EventQueue.invokeLater(() -> new KhachHangUI().setVisible(true));
+    }
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JComboBox<String> cboHang;
+    private javax.swing.JButton jButton_lammoi;
+    private javax.swing.JButton jButton_sua;
+    private javax.swing.JButton jButton_them;
+    private javax.swing.JButton jButton_tim;
+    private javax.swing.JButton jButton_xoa;
+    private javax.swing.JLabel lblTong;
+    private javax.swing.JScrollPane lblnen;
+    private javax.swing.JTable tblKhachHang;
+    private javax.swing.JTextField txtGhiChu;
+    private javax.swing.JTextField txtHoTen;
+    private javax.swing.JTextField txtMaKH;
+    private javax.swing.JTextField txtSDT;
+    private javax.swing.JTextField txtTimKiem;
+    // End of variables declaration//GEN-END:variables
+}
